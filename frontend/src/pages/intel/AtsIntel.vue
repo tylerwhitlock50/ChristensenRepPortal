@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, ref, toRefs } from 'vue'
 import { useNow } from '@vueuse/core'
 import type { ColumnDef } from '@tanstack/vue-table'
 import {
@@ -30,6 +29,8 @@ import { clockStamp, count } from '@/lib/format'
 import { isAtsStale, newestLoadedAt } from '@/lib/stockFreshness'
 import { useFeatureFlags } from '@/composables/useAppSettings'
 import { trackAction } from '@/lib/usage'
+import { qp } from '@/lib/queryState'
+import { useQueryState } from '@/composables/useQueryState'
 
 /**
  * ATS — what the company can actually sell right now, straight from the
@@ -44,22 +45,28 @@ import { trackAction } from '@/lib/usage'
  * Reps see it as "In stock": "ATS" is the ERP's word, not theirs. Routes and
  * names keep 'ats'.
  */
-/* ?q= seeds the filter: the header search's product results land here
-   already narrowed to that SKU. Following it while mounted covers a second
-   header-search pick made from this page. Typing does not touch the URL. */
-const route = useRoute()
-const routeTerm = () => (typeof route.query.q === 'string' ? route.query.q : '')
-const search = ref(routeTerm())
-watch(
-  () => route.query.q,
-  () => {
-    search.value = routeTerm()
-    // A header-search pick names one SKU, which may be a stock or a part
-    // (the header search lists every in-stock part): show it, don't let the
-    // "Guns only" default filter away the very row the rep tapped.
-    if (search.value) gunsOnly.value = false
-  },
-)
+/* The page's search and toggles live in the address bar (useQueryState), so
+   opening an account from here and coming Back finds the list as it was, and
+   a pasted link shows the same view. Defaults stay out of the URL. The
+   header search's product results land here with ?q=<SKU>&guns=0&group=0
+   (GlobalSearchSheet): one SKU, which may be a part, shown flat and not
+   hidden by "Guns only"; a second pick made from this page is followed. */
+const ui = useQueryState({
+  q: qp.text('q', { debounce: 300 }),
+  guns: qp.bool('guns', true),
+  group: qp.bool('group', true),
+  instock: qp.bool('instock', true),
+  acct: qp.text('acct'),
+  show: qp.enum('show', ['new', 'reorders'] as const, 'new'),
+})
+const {
+  q: search,
+  guns: gunsOnly,
+  group: byCategory,
+  instock: inStockOnly,
+  acct: gapAccountKey,
+  show: gapMode,
+} = toRefs(ui)
 const query = useAtsList()
 const allRows = computed(() => query.data.value ?? [])
 
@@ -71,7 +78,7 @@ const allRows = computed(() => query.data.value ?? [])
    The picker is fed from the territory rows the Overview already cached, so
    choosing an account costs one RPC and no book query.
 ------------------------------------------------------------------------- */
-const gapAccountKey = ref('')
+/* gapAccountKey (?acct=) is declared with the page's other URL state above. */
 
 /**
  * Two questions about one dealer, one toggle: what could they START
@@ -79,8 +86,8 @@ const gapAccountKey = ref('')
  * all this page used to show), and what do they already buy that we can
  * ship ("Reorders" — report_reorder_candidates, the account card's first
  * list; on a database without it, the gap RPC's bought-before rows).
+ * (?show=, declared above.)
  */
-const gapMode = ref<'new' | 'reorders'>('new')
 
 const reordersQuery = useReorderCandidates(
   () => (gapMode.value === 'reorders' ? gapAccountKey.value : ''),
@@ -163,11 +170,11 @@ function whoToCall(row: AtsRow) {
  * only" this narrows the tiles too — the question the page answers is "how
  * many guns can I sell", and a tile counting cleaning kits answers a
  * different one. Not remembered between visits, like the page's other
- * toggles: every visit starts on the rep's list — except one that arrives
- * from the header search (?q=<SKU>), which starts with it off so a part or
- * stock the rep picked there is not hidden behind an empty grid.
+ * toggles: a visit from the nav starts on the rep's list. Back restores the
+ * toggle from the URL (?guns=0), and a header-search pick arrives with it
+ * off so a part or stock the rep picked there is not hidden behind an empty
+ * grid. (Declared above with the page's other URL state.)
  */
-const gunsOnly = ref(!routeTerm())
 
 const rows = computed(() => {
   const scoped = gapKeys.value
@@ -180,8 +187,8 @@ const rows = computed(() => {
  * Default-on per rep feedback: the list is "what can I sell", and a page of
  * zeros isn't that. The tiles keep counting the full set so "Out of stock"
  * stays truthful — and tapping that tile flips this off to show them.
+ * (?instock=0, declared above.)
  */
-const inStockOnly = ref(true)
 
 const displayRows = computed(() =>
   inStockOnly.value ? rows.value.filter((r) => r.ats_qty > 0) : rows.value,
@@ -193,10 +200,9 @@ const displayRows = computed(() =>
  * actions and components last, each headed by its SKU and unit count. On a
  * phone the Family dropdown was the only way to get there, and half of the
  * field reads this page on a phone. Off gives back the one flat list, best
- * sellers first. A SKU that arrives from the header search starts flat: one
- * row needs no sections.
+ * sellers first. A SKU that arrives from the header search starts flat
+ * (?group=0): one row needs no sections. (Declared above.)
  */
-const byCategory = ref(!routeTerm())
 /** Units a section can sell: oversold SKUs count as zero, like the tile. */
 const unitsIn = (list: AtsRow[]) => list.reduce((a, x) => a + Math.max(0, x.ats_qty), 0)
 

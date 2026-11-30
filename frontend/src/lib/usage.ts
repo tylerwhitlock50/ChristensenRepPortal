@@ -81,25 +81,6 @@ export function viewKey(route: RouteLike): string {
 /** A screen left open and come back to after this long is looked at again. */
 export const REVIEW_AFTER_MS = 30 * 60_000
 
-/** Section prefixes, so "Price Lists" under Intel and under Admin read apart. */
-const SECTIONS: readonly [RegExp, string][] = [
-  [/^intel-/, 'Intel'],
-  [/^admin-/, 'Admin'],
-  [/^orders?(-|$)/, 'Orders'],
-]
-
-/**
- * A route name in the words the nav uses: "Intel › In stock". `titles` is
- * route name → meta.title (from the router); a page that no longer exists
- * falls back to its stored name.
- */
-export function pageLabel(page: string | null | undefined, titles: Readonly<Record<string, string>>): string {
-  if (!page) return 'Unknown'
-  const title = titles[page] ?? page
-  const section = SECTIONS.find(([re]) => re.test(page))?.[1]
-  return section && title !== section ? `${section} › ${title}` : title
-}
-
 /* ---- the tracker ------------------------------------------------------- */
 
 const MAX_BATCH = 20

@@ -311,26 +311,3 @@ export function useSupportInbox() {
     staleTime: 30_000,
   })
 }
-
-/**
- * Admin: how many questions are waiting — the badge on the Admin nav item.
- * Gated on isAdmin so a rep's shell never issues it (the policy would return
- * only their own rows, but the request is still wasted).
- */
-export function useOpenSupportCount() {
-  const session = useSessionStore()
-  return useQuery({
-    queryKey: supportKeys.openCount(),
-    enabled: computed(() => session.isSignedIn && session.isAdmin),
-    queryFn: async (): Promise<number> => {
-      const { count, error } = await db
-        .from('support_requests')
-        .select('id', { count: 'exact', head: true })
-        .eq('status', 'open')
-      if (error) throw error
-      return count ?? 0
-    },
-    staleTime: 60_000,
-    refetchInterval: 5 * 60_000,
-  })
-}

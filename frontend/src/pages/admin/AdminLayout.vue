@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useFeatureFlags } from '@/composables/useAppSettings'
+import SectionTabs from '@/components/ui/SectionTabs.vue'
 
 /**
  * The admin section shell: one nav entry ("Admin") fans out here into tabs.
@@ -37,20 +38,7 @@ const tabs = computed(() => {
 
 <template>
   <div class="space-y-5">
-    <nav
-      class="border-line -mx-4 flex overflow-x-auto border-b px-4"
-      aria-label="Admin sections"
-    >
-      <RouterLink
-        v-for="tab in tabs"
-        :key="tab.label"
-        :to="tab.to"
-        class="tap-target font-label text-muted hover:text-ink flex shrink-0 items-center border-b-2 border-transparent px-4 text-[13px] font-semibold tracking-[0.14em] uppercase"
-        active-class="!text-ink !border-accent"
-      >
-        {{ tab.label }}
-      </RouterLink>
-    </nav>
+    <SectionTabs :tabs="tabs" label="Admin sections" />
 
     <RouterView />
   </div>

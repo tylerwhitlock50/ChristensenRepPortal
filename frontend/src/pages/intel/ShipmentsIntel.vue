@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, reactive, ref, shallowRef } from 'vue'
+import { computed, shallowRef, toRefs } from 'vue'
 import { useNow } from '@vueuse/core'
+import { qp } from '@/lib/queryState'
+import { useQueryState } from '@/composables/useQueryState'
 import { parseISO } from 'date-fns'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { useBookShipments } from '@/composables/useBookLists'
@@ -58,9 +60,22 @@ import {
 const now = useNow({ interval: 60_000 })
 const day = computed(() => isoDate(now.value))
 
-const preset = ref<ShipmentPreset>('ytd')
-const customFrom = ref('')
-const customTo = ref('')
+/* The window, the view, the filters and the search box live in the address
+   bar (useQueryState): opening an account and coming Back finds the list as
+   it was, and a pasted link shows the same shipments. Defaults stay out of
+   the URL. */
+const ui = useQueryState({
+  range: qp.enum<ShipmentPreset>(
+    'range',
+    SHIPMENT_PRESETS.map((p) => p.value),
+    'ytd',
+  ),
+  from: qp.date('from'),
+  to: qp.date('to'),
+  view: qp.enum('view', ['line', 'packlist'] as const, 'line'),
+  q: qp.text('q', { debounce: 300 }),
+})
+const { range: preset, from: customFrom, to: customTo, view: grain, q: search } = toRefs(ui)
 
 const range = computed<DateRange>(() =>
   preset.value === 'custom'
@@ -71,11 +86,15 @@ const rangeError = computed(() =>
   preset.value === 'custom' ? rangeProblem(customFrom.value, customTo.value) : null,
 )
 
-/** Custom starts from the window the rep was looking at, not two blank boxes. */
+/** Custom starts from the window the rep was looking at, not two blank boxes;
+ *  leaving Custom drops its dates, so they don't linger in the URL. */
 function onPreset(value: ShipmentPreset) {
   if (value === 'custom' && preset.value !== 'custom') {
     customFrom.value = range.value.from
     customTo.value = range.value.to
+  } else if (value !== 'custom') {
+    customFrom.value = ''
+    customTo.value = ''
   }
   preset.value = value
 }
@@ -83,9 +102,12 @@ function onPreset(value: ShipmentPreset) {
 const query = useBookShipments(range, () => rangeError.value === null)
 const all = computed(() => sortShipments(query.data.value ?? []))
 
-const grain = ref<'line' | 'packlist'>('line')
-
-const filters = reactive<ShipmentFilters>({ account: '', rep: '', productLine: '' })
+/* grain (?view=packlist) is declared above with the window. */
+const filters: ShipmentFilters = useQueryState({
+  account: qp.text('acct'),
+  rep: qp.text('rep'),
+  productLine: qp.text('line'),
+})
 const filteredLines = computed(() => filterShipments(all.value, filters))
 const packlists = computed(() => groupPacklists(filteredLines.value))
 
@@ -421,6 +443,7 @@ const chip = (on: boolean) => (on ? 'bg-ink text-canvas' : 'text-muted')
           :export-details="exportDetails"
           :totals="totalsFor"
           :get-row-id="(r: BookShipmentLine) => `${r.packlist_id}:${r.line_num}`"
+          v-model:search="search"
           search-placeholder="PO, order #, packlist, part or tracking…"
           min-width="80rem"
           @rows-change="visibleLines = $event"
@@ -532,6 +555,7 @@ const chip = (on: boolean) => (on ? 'bg-ink text-canvas' : 'text-muted')
           :export-details="exportDetails"
           :totals="totalsFor"
           :get-row-id="(r: PacklistRow) => r.key"
+          v-model:search="search"
           search-placeholder="PO, order #, packlist or tracking…"
           min-width="72rem"
           @rows-change="visiblePacklists = $event"

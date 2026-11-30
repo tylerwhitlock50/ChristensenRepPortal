@@ -27,6 +27,8 @@ import SalesBriefCard from '@/components/SalesBriefCard.vue'
 import CallListCard from '@/components/CallListCard.vue'
 import FreshnessStamp from '@/components/FreshnessStamp.vue'
 import AppCard from '@/components/ui/AppCard.vue'
+import AppButton from '@/components/ui/AppButton.vue'
+import { useWelcomeCard } from '@/composables/useWelcomeCard'
 import AsyncState from '@/components/ui/AsyncState.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import { money } from '@/lib/format'
@@ -46,6 +48,8 @@ import AgencyPulseCard from '@/components/AgencyPulseCard.vue'
  */
 
 const session = useSessionStore()
+/* "New to the portal?" for a new rep's first two weeks (lib/welcome.ts). */
+const welcome = useWelcomeCard()
 
 const accountsQuery = useTerritoryAccounts()
 
@@ -201,6 +205,26 @@ const goalSub = computed(() => {
       </h1>
       <FreshnessStamp class="mt-1" />
     </header>
+
+    <!-- A new rep's first two weeks (lib/welcome.ts): where to start, and
+         Getting started. No accent: accent means late here. -->
+    <AppCard v-if="welcome.visible.value" title="New to the portal?">
+      <p class="text-ink-2 text-[15px] leading-relaxed">
+        Three places to start: <strong>Overview</strong> (this page) for how your territory
+        is doing and who is worth a call; <strong>Intel › In stock</strong> for what you can
+        sell today; <strong>Accounts</strong> for any dealer's full picture. The
+        <strong>?</strong> at the top of every screen opens Help.
+      </p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <RouterLink
+          class="btn-secondary"
+          :to="{ name: 'help', query: { article: 'getting-started', from: '/' } }"
+        >
+          Read Getting started
+        </RouterLink>
+        <AppButton variant="ghost" @click="welcome.dismiss()">Got it</AppButton>
+      </div>
+    </AppCard>
 
     <AsyncState
       :loading="accountsQuery.isPending.value"

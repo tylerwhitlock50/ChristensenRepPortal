@@ -153,7 +153,9 @@ const router = createRouter({
     {
       path: '/intel',
       component: () => import('@/pages/intel/SalesIntelLayout.vue'),
-      redirect: { name: 'intel-sku' },
+      // In stock is the most-used page in the portal (Admin › Usage, Nov
+      // 2026), so the Intel tab lands there, and it is the first tab.
+      redirect: { name: 'intel-ats' },
       children: [
         {
           path: 'sku-sales',

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
 import FreshnessStamp from '@/components/FreshnessStamp.vue'
+import SectionTabs from '@/components/ui/SectionTabs.vue'
+import type { SectionTab } from '@/lib/tabStrip'
 import { TABLEAU_ARTICLE_SLUG } from '@/lib/helpLinks'
 
 /**
@@ -19,15 +21,18 @@ import { TABLEAU_ARTICLE_SLUG } from '@/lib/helpLinks'
  * which is now the By SKU cut inside Open orders (one list, one set of
  * filters, one total). /intel/backlog redirects there.
  */
-const tabs = [
+/* In the order reps use them (Admin › Usage, Nov 2026): In stock is the
+   most-used page in the portal, so it comes first and /intel lands on it
+   (router). "ATS" is the ERP's word; reps read "In stock". The route keeps
+   'ats'. */
+const tabs: SectionTab[] = [
+  { to: { name: 'intel-ats' }, label: 'In stock' },
   { to: { name: 'intel-sku' }, label: 'SKU Sales' },
   { to: { name: 'intel-open-orders' }, label: 'Open orders' },
   { to: { name: 'intel-shipments' }, label: 'Shipments' },
-  // "ATS" is the ERP's word; reps read "In stock". The route keeps 'ats'.
-  { to: { name: 'intel-ats' }, label: 'In stock' },
   { to: { name: 'intel-global' }, label: 'Global' },
   { to: { name: 'intel-price-lists' }, label: 'Price Lists' },
-] as const
+]
 
 /* The question every rep coming off Tableau asks first (G10). Opens the help
    article in place, the same way the header's "?" reaches Help: ?article=
@@ -53,20 +58,7 @@ const route = useRoute()
       </div>
     </header>
 
-    <nav
-      class="border-line -mx-4 flex overflow-x-auto border-b px-4"
-      aria-label="Sales intel sections"
-    >
-      <RouterLink
-        v-for="tab in tabs"
-        :key="tab.label"
-        :to="tab.to"
-        class="tap-target font-label text-muted hover:text-ink flex shrink-0 items-center border-b-2 border-transparent px-4 text-[13px] font-semibold tracking-[0.14em] uppercase"
-        active-class="!text-ink !border-accent"
-      >
-        {{ tab.label }}
-      </RouterLink>
-    </nav>
+    <SectionTabs :tabs="tabs" label="Sales intel sections" />
 
     <RouterView />
   </div>

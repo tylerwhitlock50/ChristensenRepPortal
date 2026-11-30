@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { onClickOutside } from '@vueuse/core'
 import { format, isToday } from 'date-fns'
@@ -7,7 +7,7 @@ import { useSessionStore } from '@/stores/session'
 import { isMission, useNeedsAttention } from '@/composables/useRecommendations'
 import { useFeatureFlags, useMcpOrders } from '@/composables/useAppSettings'
 import { useMyDueTasks } from '@/composables/useTasks'
-import { useOpenSupportCount } from '@/composables/useSupport'
+import { useOpenSupportCount } from '@/composables/useSupportCounts'
 import { useErpHeartbeat } from '@/composables/useDataFreshness'
 import { dismissUpdate, reloadToUpdate, updateReady } from '@/lib/pwa'
 import { warmForLink, warmLikelyPages } from '@/lib/warmPages'
@@ -100,6 +100,11 @@ const tasksOverdue = computed(() => dueTasks.data.value?.overdue ?? 0)
    composable gates itself on isAdmin, so a rep's shell never issues it. */
 const openSupport = useOpenSupportCount()
 const supportWaiting = computed(() => openSupport.data.value ?? 0)
+
+/* Answers waiting for this person's own questions — the number on the "?"
+   and beside Help & support in the account menu. Lazy: the shell paints
+   first, and the query stays off the entry chunk. */
+const AnswersWaitingBadge = defineAsyncComponent(() => import('@/components/AnswersWaitingBadge.vue'))
 
 const menuOpen = ref(false)
 const menuRef = ref<HTMLElement | null>(null)
@@ -285,10 +290,13 @@ async function signOut() {
           <RouterLink
             v-if="route.name !== 'help'"
             :to="{ name: 'help', query: { from: route.fullPath } }"
-            class="tap-target grid min-w-11 place-items-center text-[#C9C5BB] hover:text-canvas"
-            aria-label="Help and support"
+            class="tap-target relative grid min-w-11 place-items-center text-[#C9C5BB] hover:text-canvas"
             title="Help and support"
           >
+            <!-- Named from its content, so the badge's "1 answer waiting"
+                 joins "Help and support" for a screen reader. -->
+            <span class="sr-only">Help and support</span>
+            <AnswersWaitingBadge class="absolute top-1.5 right-0" variant="header" />
             <svg
               class="size-6"
               viewBox="0 0 24 24"
@@ -349,12 +357,13 @@ async function signOut() {
                 </p>
               </div>
               <RouterLink
-                :to="{ name: 'help' }"
+                :to="{ name: 'help', query: { from: route.fullPath } }"
                 role="menuitem"
-                class="tap-target font-label hover:bg-canvas flex w-full items-center px-3 text-left text-[13px] font-semibold tracking-[0.12em] uppercase"
+                class="tap-target font-label hover:bg-canvas flex w-full items-center gap-2 px-3 text-left text-[13px] font-semibold tracking-[0.12em] uppercase"
                 @click="menuOpen = false"
               >
                 Help &amp; support
+                <AnswersWaitingBadge variant="bar" />
               </RouterLink>
               <RouterLink
                 :to="{ name: 'terms' }"
@@ -460,7 +469,7 @@ async function signOut() {
           v-for="item in nav"
           :key="item.label"
           :to="item.to"
-          class="font-label relative flex min-h-[66px] flex-1 flex-col items-center justify-center gap-1 border-t-2 border-transparent text-xs font-semibold tracking-[0.1em] text-[#8E8A80] uppercase"
+          class="font-label relative flex min-h-[66px] flex-1 flex-col items-center justify-center gap-1 border-t-2 border-transparent text-xs font-semibold tracking-[0.1em] text-muted uppercase"
           active-class="!text-ink !border-ink -mt-px"
         >
           <NavBadge

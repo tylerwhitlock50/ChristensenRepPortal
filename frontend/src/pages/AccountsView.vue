@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, ref, shallowRef, toRefs, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { refDebounced, useMediaQuery } from '@vueuse/core'
+import { qp } from '@/lib/queryState'
+import { useQueryState, useQueryWriter } from '@/composables/useQueryState'
 import type { ColumnDef } from '@tanstack/vue-table'
 import {
   isRankedSort,
@@ -43,12 +45,20 @@ import { count as fmtCount, humanize, money, shortDate } from '@/lib/format'
 import { formatAddress, MAX_ROUTE_STOPS, multiStopRouteUrl } from '@/lib/maps'
 
 const route = useRoute()
-const router = useRouter()
 
-const search = ref('')
+/* Search, Active only and the card/table view live in the address bar
+   (useQueryState), so opening an account and coming Back finds the list as
+   it was. Sort, goal and plan keep their own logic below (the ?goal=behind
+   alias) but write through the same writer, so no key wipes another. */
+const writeQuery = useQueryWriter()
+const ui = useQueryState({
+  q: qp.text('q', { debounce: 300 }),
+  active: qp.bool('active', true),
+  view: qp.enum('view', ['cards', 'table'] as const, 'cards'),
+})
+const { q: search, active: activeOnly, view } = toRefs(ui)
 // Every keystroke would otherwise be a round trip over LTE.
 const debouncedSearch = refDebounced(search, 300)
-const activeOnly = ref(true)
 
 /* ---- sort chips ----------------------------------------------------------
    One list, five orders. A–Z is the whole book, paged and searched in
@@ -87,12 +97,9 @@ const goalMode = computed({
 const ranked = computed(() => isRankedSort(sort.value))
 
 watch(sort, (s) => {
-  void router.replace({
-    query: {
-      ...route.query,
-      goal: s === 'behind' ? 'behind' : undefined,
-      sort: isRankedSort(s) ? s : undefined,
-    },
+  writeQuery({
+    goal: s === 'behind' ? 'behind' : undefined,
+    sort: isRankedSort(s) ? s : undefined,
   })
 })
 
@@ -104,15 +111,9 @@ watch(sort, (s) => {
    is cards whatever ?view says, which also means a ?view=table link opened
    on a phone lands somewhere usable instead of a sideways-scrolling grid.
 ------------------------------------------------------------------------- */
-const view = ref<'cards' | 'table'>(route.query.view === 'table' ? 'table' : 'cards')
+/* view (?view=table) is declared above with the page's other URL state. */
 const wide = useMediaQuery('(min-width: 640px)')
 const effectiveView = computed(() => (wide.value ? view.value : 'cards'))
-
-watch(view, (v) => {
-  void router.replace({
-    query: { ...route.query, view: v === 'table' ? 'table' : undefined },
-  })
-})
 
 /* ---- my plan --------------------------------------------------------------
    Starred accounts (usePlan: this device, this user), shown as their own
@@ -128,7 +129,7 @@ const {
 } = usePlan()
 const planMode = ref(route.query.plan === '1' && planCount.value > 0)
 watch(planMode, (on) => {
-  void router.replace({ query: { ...route.query, plan: on ? '1' : undefined } })
+  writeQuery({ plan: on ? '1' : undefined })
 })
 // An empty plan has nothing to show; the chip turns itself off.
 watch(planCount, (n) => {

@@ -4,7 +4,8 @@
  *
  * Run with:  npm run test:unit -- usage
  */
-import { deviceFor, pageLabel, pageViewFor, trackUsage, viewKey } from '../../src/lib/usage'
+import { deviceFor, pageViewFor, trackUsage, viewKey } from '../../src/lib/usage'
+import { pageLabel } from '../../src/lib/usageLabels'
 import { drawItems, groupRows } from '../../src/lib/gridGroup'
 import {
   compareStockCategories,
@@ -68,6 +69,8 @@ t('admin pages name theirs', pageLabel('admin-price-lists', titles), 'Admin › 
 t('orders', pageLabel('orders', titles), 'Orders › My Orders')
 t('top-level pages stand alone', pageLabel('overview', titles), 'Overview')
 t('a page that no longer exists keeps its name', pageLabel('old-page', titles), 'old-page')
+t('a retired page reads in words', pageLabel('intel-backlog', titles), 'Intel › Backlog (retired)')
+t('a live title wins over a retired one', pageLabel('intel-backlog', { 'intel-backlog': 'Backlog' }), 'Intel › Backlog')
 t('no page', pageLabel(null, titles), 'Unknown')
 
 // Unconfigured (tests, signed out): tracking is a no-op, never a throw.

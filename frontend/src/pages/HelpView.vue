@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, nextTick, ref, toRefs, watch } from 'vue'
+import { qp } from '@/lib/queryState'
+import { useQueryState } from '@/composables/useQueryState'
+import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '@/stores/session'
 import AppBadge from '@/components/ui/AppBadge.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import AsyncState from '@/components/ui/AsyncState.vue'
 import SupportThread from '@/components/SupportThread.vue'
-import { renderMarkdown } from '@/lib/markdown'
+import BackLink from '@/components/ui/BackLink.vue'
+import { isSafeAppPath } from '@/lib/backLink'
+import { inAppLinkClick, renderMarkdown } from '@/lib/markdown'
 import { daysAgo } from '@/lib/format'
 import {
   CATEGORY_LABELS,
@@ -33,9 +37,11 @@ const route = useRoute()
 /* ---- articles ----------------------------------------------------------- */
 const articles = useHelpArticles()
 const search = ref('')
-const openSlug = ref<string | null>(
-  typeof route.query.article === 'string' ? route.query.article : null,
-)
+/* The open article is ?article= (useQueryState), so a link from one article
+   to another, the Intel tab's "Why don't these match Tableau?" and Back all
+   open the right one in place. ?from= is left as it is. */
+const helpUi = useQueryState({ article: qp.text('article', { max: 80 }) })
+const { article: openSlug } = toRefs(helpUi)
 
 const filtered = computed<HelpArticle[]>(() => {
   const q = search.value.trim().toLowerCase()
@@ -56,8 +62,43 @@ const groups = computed(() => {
   return [...byCategory.entries()].map(([category, items]) => ({ category, items }))
 })
 
+let toggledHere = false
 function toggle(slug: string) {
-  openSlug.value = openSlug.value === slug ? null : slug
+  toggledHere = true
+  openSlug.value = openSlug.value === slug ? '' : slug
+}
+
+/* An article opened from outside the list — the Intel tab's "Why don't these
+   match Tableau?", a link in another article, Getting started from the
+   Overview card — is scrolled to once the articles load. Not one the rep
+   opened by tapping it (it is already under their thumb), and not on Back,
+   where the router restores the old scroll position (history.state.scroll). */
+let scrolledTo = ''
+watch(
+  [openSlug, () => articles.data.value !== undefined] as const,
+  async ([slug, loaded]) => {
+    if (toggledHere) {
+      toggledHere = false
+      scrolledTo = slug
+      return
+    }
+    if (!slug || !loaded || slug === scrolledTo) return
+    scrolledTo = slug
+    if ((window.history.state as { scroll?: unknown } | null)?.scroll) return
+    await nextTick()
+    document.getElementById(`help-${slug}`)?.scrollIntoView({ block: 'start' })
+  },
+  { immediate: true },
+)
+
+/* Links inside an article ('/intel/ats', another article) go through the
+   router: a plain <a> would reload the whole app. */
+const router = useRouter()
+function onArticleClick(e: MouseEvent) {
+  const href = inAppLinkClick(e)
+  if (!href) return
+  e.preventDefault()
+  void router.push(href)
 }
 
 /* ---- ask ---------------------------------------------------------------- */
@@ -68,12 +109,11 @@ const body = ref('')
 const askError = ref('')
 const askedNotice = ref('')
 
-/** The page the rep came FROM, if the "?" carried it; else this page. */
-const fromPath = computed(() =>
-  typeof route.query.from === 'string' && route.query.from.startsWith('/')
-    ? route.query.from
-    : route.fullPath,
-)
+/** The page the rep came from, if the "?" carried it (an app path only:
+ *  never '//host'). */
+const cameFrom = computed(() => (isSafeAppPath(route.query.from) ? route.query.from : null))
+/** The page a question is about: where the rep came from, else this page. */
+const fromPath = computed(() => cameFrom.value ?? route.fullPath)
 
 const canAsk = computed(
   () => session.canWrite && subject.value.trim().length > 0 && body.value.trim().length > 0,
@@ -102,6 +142,18 @@ async function submit() {
 const mine = useMySupportRequests()
 const openRequest = ref<number | null>(null)
 
+/* "An answer is waiting" — the number on the header's "?" brought the rep
+   here; this line takes them to it. A request stays answered until they
+   reply or mark it solved (the support_messages trigger). */
+const answered = computed(() => (mine.data.value ?? []).filter((r) => r.status === 'answered'))
+async function seeAnswer() {
+  const newest = answered.value[0]
+  if (!newest) return
+  openRequest.value = newest.id
+  await nextTick()
+  document.getElementById('your-questions')?.scrollIntoView({ block: 'start' })
+}
+
 function statusTone(status: string): 'late' | 'high' | 'good' | 'neutral' {
   if (status === 'answered') return 'high'
   if (status === 'closed') return 'good'
@@ -112,6 +164,7 @@ function statusTone(status: string): 'late' | 'high' | 'good' | 'neutral' {
 <template>
   <div class="space-y-5">
     <header>
+      <BackLink :to="cameFrom" :fallback="{ name: 'overview' }" />
       <p class="font-label text-muted text-xs font-semibold tracking-[0.18em] uppercase">
         Help
       </p>
@@ -119,6 +172,23 @@ function statusTone(status: string): 'late' | 'high' | 'good' | 'neutral' {
       <p class="text-muted mt-2 text-[15px]">
         Short guides first. If they don't cover it, ask below — the answer comes
         back here.
+      </p>
+      <p
+        v-if="answered.length"
+        class="border-brand text-ink bg-surface mt-3 flex flex-wrap items-center gap-x-3 border-l-[3px] py-1 pl-3 text-[15px]"
+      >
+        {{
+          answered.length === 1
+            ? 'An answer to your question is waiting.'
+            : `Answers to ${answered.length} of your questions are waiting.`
+        }}
+        <button
+          type="button"
+          class="tap-target font-label text-ink text-[13px] font-semibold tracking-[0.14em] uppercase underline underline-offset-4"
+          @click="seeAnswer"
+        >
+          See it
+        </button>
       </p>
     </header>
 
@@ -156,7 +226,7 @@ function statusTone(status: string): 'late' | 'high' | 'good' | 'neutral' {
               {{ group.category }}
             </h3>
             <ul class="divide-line divide-y">
-              <li v-for="a in group.items" :key="a.slug">
+              <li v-for="a in group.items" :id="`help-${a.slug}`" :key="a.slug" class="scroll-mt-20">
                 <button
                   type="button"
                   class="tap-target flex w-full items-start justify-between gap-3 px-4 py-3 text-left hover:bg-canvas"
@@ -190,6 +260,7 @@ function statusTone(status: string): 'late' | 'high' | 'good' | 'neutral' {
                   v-if="openSlug === a.slug"
                   :id="`article-${a.slug}`"
                   class="prose-help border-line border-t px-4 py-4"
+                  @click="onArticleClick"
                   v-html="renderMarkdown(a.body)"
                 />
               </li>
@@ -267,7 +338,7 @@ function statusTone(status: string): 'late' | 'high' | 'good' | 'neutral' {
     </AppCard>
 
     <!-- Mine -->
-    <AppCard title="Your questions" :padded="false">
+    <AppCard id="your-questions" class="scroll-mt-20" title="Your questions" :padded="false">
       <AsyncState
         :loading="mine.isPending.value"
         :error="mine.error.value"

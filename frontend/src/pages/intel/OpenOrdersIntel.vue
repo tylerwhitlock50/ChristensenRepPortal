@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, reactive, shallowRef } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, shallowRef, toRefs } from 'vue'
 import type { ColumnDef } from '@tanstack/vue-table'
+import { qp } from '@/lib/queryState'
+import { useQueryState } from '@/composables/useQueryState'
 import { useOpenOrderLines } from '@/composables/useBookLists'
 import { useDataFreshness } from '@/composables/useDataFreshness'
 import BookListCard from '@/components/BookListCard.vue'
@@ -29,6 +30,7 @@ import {
   type OpenOrderFilters,
   type OpenOrderLine,
   type OpenSkuRow,
+  withActive,
 } from '@/lib/bookLists'
 
 /**
@@ -70,27 +72,41 @@ import {
 const query = useOpenOrderLines()
 const all = computed(() => sortOpenOrders(query.data.value ?? []))
 
-type View = 'order' | 'sku'
-const route = useRoute()
-const router = useRouter()
-const view = computed<View>({
-  get: () => (route.query.view === 'sku' ? 'sku' : 'order'),
-  set: (v) =>
-    void router.replace({ query: { ...route.query, view: v === 'sku' ? 'sku' : undefined } }),
+/* The cut, the filters and the search box all live in the address bar
+   (useQueryState), so opening an order and coming Back finds the list as it
+   was, and a pasted link shows the same view. Defaults stay out of the URL. */
+const ui = useQueryState({
+  view: qp.enum('view', ['order', 'sku'] as const, 'order'),
+  q: qp.text('q', { debounce: 300 }),
 })
+const { view, q: search } = toRefs(ui)
 
-const filters = reactive<OpenOrderFilters>({ ...DEFAULT_OPEN_ORDER_FILTERS })
+const D = DEFAULT_OPEN_ORDER_FILTERS
+const filters: OpenOrderFilters = useQueryState({
+  account: qp.text('acct'),
+  rep: qp.text('rep'),
+  productLine: qp.text('line'),
+  status: qp.text('status'),
+  pastWantOnly: qp.bool('late', D.pastWantOnly),
+  hideRma: qp.bool('hiderma', D.hideRma),
+  hideNonPart: qp.bool('hidecredit', D.hideNonPart),
+})
 const filtered = computed(() => filterOpenOrders(all.value, filters))
 /** The filters cut the lines; the SKU rows are built from what is left. */
 const bySku = computed(() => rollupOpenOrdersBySku(filtered.value))
 
 /* ---- filter options: from the whole book, not the filtered rows, so a
    choice never disappears from its own dropdown. ---------------------- */
+/* withActive: an account, rep or line restored from the URL stays in its
+   dropdown even before (or without) a row carrying it. */
 const accountOptions = computed(() =>
-  distinctOptions(
-    all.value,
-    (r) => r.customer_key,
-    (r) => `${r.customer_id || r.customer_key}${r.customer_name ? ` — ${r.customer_name}` : ''}`,
+  withActive(
+    distinctOptions(
+      all.value,
+      (r) => r.customer_key,
+      (r) => `${r.customer_id || r.customer_key}${r.customer_name ? ` — ${r.customer_name}` : ''}`,
+    ),
+    filters.account,
   ),
 )
 /** Only a book that spans more than one rep (a principal, an admin) gets a Rep filter. */
@@ -102,9 +118,14 @@ const repOptions = computed(() =>
   ),
 )
 const multiRep = computed(() => repOptions.value.length > 1)
-const productLineOptions = computed(() => distinctOptions(all.value, (r) => r.product_code))
+const productLineOptions = computed(() =>
+  withActive(distinctOptions(all.value, (r) => r.product_code), filters.productLine),
+)
 const statusOptions = computed(() =>
-  distinctOptions(all.value, (r) => orderStatusLabel(r.order_status, r.order_status_desc)),
+  withActive(
+    distinctOptions(all.value, (r) => orderStatusLabel(r.order_status, r.order_status_desc)),
+    filters.status,
+  ),
 )
 /* Chambering reached the view in 20261119130000. Before that migration it is
    null on every line, and a column and filter with nothing in them would
@@ -566,6 +587,7 @@ const segment = (on: boolean) => (on ? 'bg-ink text-canvas' : 'text-muted')
           :export-details="exportDetails"
           :totals="lineTotalsFor"
           :get-row-id="(r: OpenOrderLine) => `${r.order_id}:${r.line_num}`"
+          v-model:search="search"
           search-placeholder="PO, order #, part or description…"
           min-width="68rem"
           @rows-change="visibleLines = $event"
@@ -718,6 +740,7 @@ const segment = (on: boolean) => (on ? 'bg-ink text-canvas' : 'text-muted')
           :export-details="exportDetails"
           :totals="skuTotalsFor"
           :get-row-id="(r: OpenSkuRow) => r.key"
+          v-model:search="search"
           :initial-sorting="[{ id: 'backlog_amount', desc: true }]"
           search-placeholder="Account, SKU, family or chambering…"
           min-width="64rem"

@@ -22,8 +22,28 @@ function escapeHtml(s: string): string {
 
 function safeHref(url: string): string | null {
   const u = url.trim()
-  if (/^(https?:\/\/|mailto:|\/)/i.test(u)) return u
+  if (/^(https?:\/\/|mailto:)/i.test(u) || isInAppHref(u)) return u
   return null
+}
+
+/** A same-app path ('/intel/ats', '/help?article=…'): never '//host' or '/\\host'. */
+export function isInAppHref(href: string | null | undefined): href is string {
+  return typeof href === 'string' && href.startsWith('/') && !href.startsWith('//') && !href.startsWith('/\\')
+}
+
+/**
+ * For a click inside rendered Markdown: the in-app path to hand the router
+ * (so the app doesn't reload), or null to let the browser handle it — an
+ * external link, a modified click (new tab), a click that isn't on a link.
+ */
+export function inAppLinkClick(e: MouseEvent): string | null {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+    return null
+  }
+  const a = (e.target as Element | null)?.closest?.('a')
+  if (!a || a.getAttribute('target')) return null
+  const href = a.getAttribute('href')
+  return isInAppHref(href) ? href : null
 }
 
 function inline(text: string): string {

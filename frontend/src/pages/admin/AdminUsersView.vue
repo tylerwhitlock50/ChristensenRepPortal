@@ -34,14 +34,16 @@ import LegalAgreementsCard from '@/components/admin/LegalAgreementsCard.vue'
 import { ROLES, type Role } from '@/types/domain'
 import { count, daysAgo, humanize } from '@/lib/format'
 import {
+  credentialsText as issuedCredentialsText,
   emailList,
   NOT_SIGNED_IN_DAYS,
   notSignedIn,
   reminderMailto,
+  welcomeMailto,
+  type IssuedCredentials,
   type NotSignedInMode,
   type NotSignedInRow,
 } from '@/lib/adoption'
-import { tableauArticleUrl } from '@/lib/helpLinks'
 import type { ExportColumn } from '@/lib/xlsx'
 
 const MIN_PASSWORD_LENGTH = 12
@@ -289,48 +291,20 @@ function startFromRep(rep: UnmappedRep) {
 }
 
 /* ---- the one-time credentials hand-off ---------------------------------- */
-interface IssuedCredentials {
-  email: string
-  password: string
-  fullName: string
-}
 const createdCredentials = ref<IssuedCredentials | null>(null)
 const copiedCredentials = ref(false)
 
 const credentialsText = computed(() => {
   const c = createdCredentials.value
-  if (!c) return ''
-  return [
-    `Sign in: ${window.location.origin}`,
-    `Email: ${c.email}`,
-    `Temporary password: ${c.password}`,
-  ].join('\n')
+  return c ? issuedCredentialsText(c, window.location.origin) : ''
 })
 
 /** A mailto: draft the admin sends from their own mail client — nothing is
  *  emailed by the app (there is no mailer, and Outlook's link scanner would
- *  eat a one-shot link anyway). */
+ *  eat a one-shot link anyway). Wording: lib/adoption.ts welcomeMailto. */
 const credentialsMailto = computed(() => {
   const c = createdCredentials.value
-  if (!c) return ''
-  const firstName = c.fullName.trim().split(/\s+/)[0] || 'there'
-  const sender = (session.profile?.full_name ?? '').trim().split(/\s+/)[0] || ''
-  const subject = 'Your Christensen Arms field rep portal login'
-  const body =
-    `Hi ${firstName},\n\n` +
-    `Christensen Arms has been working on a field rep portal that we hope will give you ` +
-    `a better feel for your accounts and what's going on in your territory. It's live at:\n` +
-    `${credentialsText.value}\n` +
-    `Please change the password after your first sign-in — it's under Help in the portal.\n` +
-    `Once you're in, you'll be able to view account activity, see order history, track ` +
-    `what's moving in your territory, and view the ATS list. It's still a work in progress, ` +
-    `so we'd really value your feedback. If something's confusing, missing, or not working ` +
-    `right, let me know. Your input will help shape where we take it next.\n\n` +
-    `If you're used to Tableau, this explains why a few numbers are counted ` +
-    `differently:\n${tableauArticleUrl(window.location.origin)}\n\n` +
-    `If you have any trouble logging in, just reply to this email and I'll get you sorted out.\n\n` +
-    `Thanks,\n${sender}\n`
-  return `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  return c ? welcomeMailto(c, session.profile?.full_name, window.location.origin) : ''
 })
 
 async function copyCredentials() {

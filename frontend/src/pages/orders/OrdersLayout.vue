@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import { useSessionStore } from '@/stores/session'
 import { useFeatureFlags } from '@/composables/useAppSettings'
+import SectionTabs from '@/components/ui/SectionTabs.vue'
+import type { SectionTab } from '@/lib/tabStrip'
 
 /**
  * The Orders shell — same tab-bar shape as AdminLayout/SalesIntelLayout.
@@ -29,6 +31,10 @@ const tabs = computed(() => {
   }
   return items
 })
+
+const sectionTabs = computed<SectionTab[]>(() =>
+  tabs.value.map((t) => ({ ...t, exact: t.to.name === 'orders' })),
+)
 </script>
 
 <template>
@@ -37,23 +43,9 @@ const tabs = computed(() => {
       <h1 class="u-display text-ink text-3xl">Orders</h1>
     </header>
 
-    <nav
-      class="border-line -mx-4 flex overflow-x-auto border-b px-4"
-      aria-label="Order sections"
-    >
-      <!-- The index tab ('/orders') matches every child by prefix, so it
-           lights only on exact match; the real tabs use normal matching. -->
-      <RouterLink
-        v-for="tab in tabs"
-        :key="tab.label"
-        :to="tab.to"
-        class="tap-target font-label text-muted hover:text-ink flex shrink-0 items-center border-b-2 border-transparent px-4 text-[13px] font-semibold tracking-[0.14em] uppercase"
-        :active-class="tab.to.name === 'orders' ? '' : '!text-ink !border-accent'"
-        exact-active-class="!text-ink !border-accent"
-      >
-        {{ tab.label }}
-      </RouterLink>
-    </nav>
+    <!-- The index tab ('/orders') matches every child by prefix, so it
+         lights only on exact match (exact); the real tabs use normal matching. -->
+    <SectionTabs :tabs="sectionTabs" label="Order sections" />
 
     <RouterView />
   </div>

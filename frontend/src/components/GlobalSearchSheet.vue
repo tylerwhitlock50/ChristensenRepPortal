@@ -132,8 +132,10 @@ const orderHits = computed<Hit[]>(() =>
 const productHits = computed<Hit[]>(() =>
   search.products.value.map((p) => ({
     key: `p-${p.part_key}`,
-    // The ATS list, with the part in ?q= for its filter box to pick up.
-    to: { name: 'intel-ats', query: { q: p.part_id ?? p.part_key } },
+    // The In stock list, with the part in ?q= for its filter box to pick up,
+    // shown flat and with "Guns only" off: the pick may be a part or a
+    // stock, and one row needs no sections.
+    to: { name: 'intel-ats', query: { q: p.part_id ?? p.part_key, guns: '0', group: '0' } },
     title: p.part_id ?? p.part_key,
     detail: [p.part_description, `${count(p.ats_qty)} available`].filter(Boolean).join(' · '),
   })),
