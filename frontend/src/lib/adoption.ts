@@ -103,7 +103,11 @@ export function welcomeMailto(
     `Hi ${firstName(c.fullName, 'there')},\n\n` +
     `Christensen Arms has been working on a field rep portal that we hope will give you ` +
     `a better feel for your accounts and what's going on in your territory. It's live at:\n` +
-    `${credentialsText(c, portalUrl)}\n` +
+    // A blank line after the password, so it ends its paragraph. With a
+    // single line break, Outlook can join the next sentence on with a space,
+    // and double-clicking the password then picks up that space, which
+    // breaks a pasted sign-in.
+    `${credentialsText(c, portalUrl)}\n\n` +
     `Please change the password after your first sign-in: tap your initials at the top ` +
     `right, then Change password.\n` +
     `Once you're in, you can see what's in stock right now, your accounts' open orders and ` +
