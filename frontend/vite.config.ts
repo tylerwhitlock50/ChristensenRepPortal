@@ -49,6 +49,11 @@ const cacheSchema = hashSources(['./src/composables', './src/lib'])
  *   - Serves index.html for any navigation, so a deep link (or the password
  *     reset link, /reset-password?token_hash=…) opens offline too; the query
  *     string and hash are untouched and the page handles them as before.
+ *     Except /oauth/…: Claude's sign-in lands on /oauth/consent in a new tab,
+ *     usually long after the rep last tapped Refresh. Served from the worker,
+ *     a build older than that page answers it with the 404 screen; from the
+ *     network it is always the current build. It needs the network anyway
+ *     (Supabase Auth is half the conversation), so nothing is lost offline.
  *   - Never touches Supabase. There is no runtime route for it at all, so
  *     API and auth requests never pass through the worker and nothing from
  *     them is ever cached by it: data caching is TanStack Query's job
@@ -96,6 +101,8 @@ const pwa = VitePWA({
     // string with a dot in it (a reset token, ?redirect=…) still opens the app.
     navigateFallbackDenylist: [
       /^[^?]*\.(?:js|mjs|css|map|json|webmanifest|png|jpe?g|svg|ico|woff2?|txt|xml)(?:\?.*)?$/i,
+      // The OAuth consent screen always loads from the network (see above).
+      /^\/oauth(?:\/|\?|$)/,
     ],
     cleanupOutdatedCaches: true,
     clientsClaim: false,
