@@ -11,11 +11,13 @@
  * de-duplicated address list for "Copy emails".
  */
 import {
+  credentialsText,
   emailList,
   firstName,
   NOT_SIGNED_IN_DAYS,
   notSignedIn,
   reminderMailto,
+  welcomeMailto,
   type AdoptionProfile,
 } from '../../src/lib/adoption'
 import { TABLEAU_ARTICLE_SLUG, tableauArticleUrl } from '../../src/lib/helpLinks'
@@ -117,6 +119,21 @@ t(
   'jim@example.com; ann@example.com',
 )
 t('copy emails: nobody, nothing', emailList([]), '')
+
+/* ---- the new-user login email ------------------------------------------ */
+{
+  const creds = { email: 'ann@example.com', password: 'Temp-1234', fullName: 'Ann Rep' }
+  const mail = welcomeMailto(creds, 'Tyler Whitlock', 'https://portal.example.com')
+  const params = new URLSearchParams(mail.split('?')[1])
+  const welcome = params.get('body') ?? ''
+  t('welcome: addressed to the new user', mail.startsWith('mailto:ann%40example.com?'), true)
+  t('welcome: greets them by first name', welcome.startsWith('Hi Ann,'), true)
+  t('welcome: carries the sign-in lines', welcome.includes(credentialsText(creds, 'https://portal.example.com')), true)
+  t('welcome: Change password is in the account menu, not "under Help"', [/under Help/i.test(welcome), welcome.includes('tap your initials at the top right, then Change password')], [false, true])
+  t('welcome: the portal\'s words, not the ERP\'s', [/\bATS\b/.test(welcome), welcome.includes("what's in stock right now")], [false, true])
+  t('welcome: the Tableau article', welcome.includes('/help?article=portal-vs-tableau-numbers'), true)
+  t('welcome: signed with the sender\'s first name', welcome.trimEnd().endsWith('Thanks,\nTyler'), true)
+}
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail > 0) process.exit(1)

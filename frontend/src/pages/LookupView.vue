@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, reactive, ref, toRefs } from 'vue'
+import { qp } from '@/lib/queryState'
+import { useQueryState } from '@/composables/useQueryState'
 import { refDebounced } from '@vueuse/core'
 import { useQueryClient } from '@tanstack/vue-query'
 import {
@@ -42,12 +43,15 @@ import {
  * answer.
  */
 
-const route = useRoute()
-const router = useRouter()
 const session = useSessionStore()
 const queryClient = useQueryClient()
 
-const term = ref(typeof route.query.q === 'string' ? route.query.q : '')
+/* ?q= is the search box (useQueryState): Back from an account finds the
+   lookup as it was, and a header-search "Find order" pick made while already
+   here is followed. Written after the rep stops typing, keeping the rest of
+   the query. */
+const ui = useQueryState({ q: qp.text('q', { debounce: 350 }) })
+const { q: term } = toRefs(ui)
 // The rep is typing a number off a piece of paper — every keystroke would
 // otherwise be a round trip over LTE.
 const debounced = refDebounced(term, 350)
@@ -58,10 +62,6 @@ const { data, dataUpdatedAt, isPending, fetchStatus, error, refetch, longEnough 
    failing, and a waiting read is not a loading one. */
 const waitingForSignal = computed(() => fetchStatus.value === 'paused' && data.value === undefined)
 const rows = computed(() => data.value ?? [])
-
-watch(debounced, (q) => {
-  void router.replace({ query: q.trim() ? { q: q.trim() } : {} })
-})
 
 const rowKey = (row: OrderLookupRow) => `${row.customer_key}-${row.order_id}`
 

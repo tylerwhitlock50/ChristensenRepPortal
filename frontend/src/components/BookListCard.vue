@@ -72,7 +72,9 @@ const emit = defineEmits<{
   rowsChange: [rows: T[]]
 }>()
 
-const search = shallowRef('')
+/* The search box. A page that keeps it in the address bar binds
+   v-model:search (Open orders, Shipments); otherwise it is local. */
+const search = defineModel<string>('search', { default: '' })
 const visible = shallowRef<T[]>([])
 
 function onRows(rows: T[]) {

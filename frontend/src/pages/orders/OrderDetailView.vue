@@ -47,6 +47,7 @@ import {
 } from '@/lib/mcpOrders'
 import { ownerLabel } from '@/lib/orderOwners'
 import { useFeatureFlags } from '@/composables/useAppSettings'
+import BackLink from '@/components/ui/BackLink.vue'
 
 /**
  * One order, for all three audiences. Everyone sees the same facts — the
@@ -377,6 +378,8 @@ const timeline = computed(() => {
     @retry="detail.refetch()"
   >
     <div v-if="order" class="space-y-5">
+      <!-- Never back into the writer, which pushes this page after a save. -->
+      <BackLink :fallback="{ name: 'orders' }" :skip="['orders-new', 'order-edit']" class="-mb-3" />
       <header class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="u-display text-ink text-2xl">

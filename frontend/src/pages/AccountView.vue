@@ -84,6 +84,7 @@ import {
 } from '@/composables/useAccountStatus'
 import { isCreditBlocked } from '@/lib/ffl'
 import { daysAgo, humanize, money, shortDate, telHref } from '@/lib/format'
+import BackLink from '@/components/ui/BackLink.vue'
 
 const props = defineProps<{ customerKey: string }>()
 const key = computed(() => props.customerKey)
@@ -631,16 +632,13 @@ watch(key, () => {
       @retry="account.refetch()"
     >
       <!-- Facts up top: ink header, full-bleed past the page gutter. -->
-      <header class="bg-ink text-canvas -mx-4 -mt-5 px-4 pt-4 pb-5">
-        <RouterLink
-          :to="{ name: 'accounts' }"
-          class="font-label text-xs font-semibold tracking-[0.14em] text-[#8E8A80] uppercase hover:text-canvas"
-        >
-          ← All accounts
-        </RouterLink>
+      <header class="bg-ink text-canvas -mx-4 -mt-5 px-4 pt-1 pb-5">
+        <!-- Back to wherever the rep came from (the call list, Find, a
+             filtered list), Accounts on a fresh tab. -->
+        <BackLink tone="dark" :fallback="{ name: 'accounts' }" />
         <div class="sm:flex sm:items-start sm:justify-between sm:gap-6">
           <div class="min-w-0">
-            <h1 class="u-display mt-3 text-[32px]">{{ title }}</h1>
+            <h1 class="u-display mt-1 text-[32px]">{{ title }}</h1>
             <p class="mt-1 text-sm text-[#8E8A80]">
               {{ customerKey }}<template v-if="place"> · {{ place }}</template>
               <template v-if="account.data.value?.territory">

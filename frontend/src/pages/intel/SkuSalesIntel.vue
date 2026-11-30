@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, toRefs } from 'vue'
 import type { ColumnDef } from '@tanstack/vue-table'
+import { qp } from '@/lib/queryState'
+import { useQueryState } from '@/composables/useQueryState'
 import {
   hasProductLine,
   pivotSkuYears,
@@ -39,9 +41,14 @@ import { count, money, shortDate } from '@/lib/format'
  * buyers mode), with their rep when the book spans several, as a
  * principal's does.
  */
-const mode = ref<'territory' | 'account'>('territory')
-const accountKey = ref('')
-const search = ref('')
+/* Mode, account and search live in the address bar, so Back from an account
+   or a product finds the list as it was (useQueryState). */
+const ui = useQueryState({
+  mode: qp.enum('mode', ['territory', 'account'] as const, 'territory'),
+  acct: qp.text('acct'),
+  q: qp.text('q', { debounce: 300 }),
+})
+const { mode, acct: accountKey, q: search } = toRefs(ui)
 
 const territory = useTerritorySkuSales()
 const account = useSkuSalesByAccount(accountKey)

@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, toRefs } from 'vue'
 import type { ColumnDef } from '@tanstack/vue-table'
+import { qp } from '@/lib/queryState'
+import { useQueryState } from '@/composables/useQueryState'
 import {
   BEST_SELLER_MIN_DEALERS,
   isBroadlyStocked,
@@ -26,16 +28,21 @@ import { count, share, shortDate } from '@/lib/format'
  * Units and mix proportions only — no dollars. Reps may see what sells
  * company-wide, never company-level revenue.
  */
-const months = ref(12)
-const search = ref('')
-/** Reps sell guns; component SKUs (OEM barrels etc.) dominate raw units and
- *  drown the mix, so the page defaults to firearms only. The toggle is the
- *  escape hatch for anyone who does want the whole catalog. */
-const gunsOnly = ref(true)
-/** SMUs (dealer-exclusive runs) reach so few dealers they're noise on a
- *  best-sellers list; default them out. Grid-only — the mix cards and tiles
- *  keep every sale, and the toggle shows the full list on demand. */
-const excludeSmus = ref(true)
+/* The window, search and toggles live in the address bar (useQueryState),
+   so Back and a pasted link show the same list. Defaults stay out of it.
+   gunsOnly: reps sell guns; component SKUs (OEM barrels etc.) dominate raw
+   units and drown the mix, so the page defaults to firearms only; the toggle
+   is the escape hatch for anyone who does want the whole catalog.
+   excludeSmus: SMUs (dealer-exclusive runs) reach so few dealers they're
+   noise on a best-sellers list; default them out. Grid-only — the mix cards
+   and tiles keep every sale, and the toggle shows the full list on demand. */
+const ui = useQueryState({
+  months: qp.int('months', [3, 6, 12], 12),
+  q: qp.text('q', { debounce: 300 }),
+  guns: qp.bool('guns', true),
+  hidesmu: qp.bool('hidesmu', true),
+})
+const { months, q: search, guns: gunsOnly, hidesmu: excludeSmus } = toRefs(ui)
 const query = useGlobalProductSales(months)
 const allRows = computed(() => query.data.value ?? [])
 const rows = computed(() =>

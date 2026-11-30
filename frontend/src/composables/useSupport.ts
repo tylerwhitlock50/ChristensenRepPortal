@@ -71,6 +71,7 @@ export const supportKeys = {
   mine: (userId: string) => ['support', 'mine', userId] as const,
   inbox: () => ['support', 'inbox'] as const,
   openCount: () => ['support', 'open-count'] as const,
+  answeredCount: (userId: string) => ['support', 'answered-count', userId] as const,
   thread: (requestId: number) => ['support', 'thread', requestId] as const,
 } as const
 
@@ -309,6 +310,34 @@ export function useSupportInbox() {
       return (data ?? []) as SupportRequest[]
     },
     staleTime: 30_000,
+  })
+}
+
+/**
+ * Rep: how many of my questions have an answer waiting — the number on the
+ * header's "?" and beside Help & support in the account menu. Answers only
+ * ever showed on /help, so a rep who asked and moved on never saw them.
+ * A request stays 'answered' until the rep replies or marks it solved (the
+ * support_messages trigger), so no read-tracking is needed. Under the
+ * 'support' key, so every support mutation refreshes it.
+ */
+export function useMyAnsweredCount() {
+  const session = useSessionStore()
+  const userId = computed(() => session.user?.id ?? '')
+  return useQuery({
+    queryKey: computed(() => supportKeys.answeredCount(userId.value)),
+    enabled: computed(() => session.isSignedIn && !!userId.value),
+    queryFn: async (): Promise<number> => {
+      const { count, error } = await db
+        .from('support_requests')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', userId.value)
+        .eq('status', 'answered')
+      if (error) throw error
+      return count ?? 0
+    },
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
   })
 }
 

@@ -74,6 +74,50 @@ export function firstName(fullName: string | null | undefined, fallback = ''): s
   return (fullName ?? '').trim().split(/\s+/)[0] || fallback
 }
 
+/** A new user's one-time sign-in, as Admin › Users shows it once. */
+export interface IssuedCredentials {
+  email: string
+  password: string
+  fullName: string
+}
+
+/** The three lines the admin copies or emails: where, who, the temporary password. */
+export function credentialsText(c: IssuedCredentials, portalUrl: string): string {
+  return [`Sign in: ${portalUrl}`, `Email: ${c.email}`, `Temporary password: ${c.password}`].join('\n')
+}
+
+/**
+ * The new-user login email (Admin › Users, "Draft the email"), a mailto:
+ * draft the admin sends from their own mail client. It names where Change
+ * password actually is (the account menu, under the initials — not Help)
+ * and what the rep will find, in the words the portal uses ("in stock", not
+ * the ERP's "ATS list").
+ */
+export function welcomeMailto(
+  c: IssuedCredentials,
+  senderFullName: string | null | undefined,
+  portalUrl: string,
+): string {
+  const subject = 'Your Christensen Arms field rep portal login'
+  const body =
+    `Hi ${firstName(c.fullName, 'there')},\n\n` +
+    `Christensen Arms has been working on a field rep portal that we hope will give you ` +
+    `a better feel for your accounts and what's going on in your territory. It's live at:\n` +
+    `${credentialsText(c, portalUrl)}\n` +
+    `Please change the password after your first sign-in: tap your initials at the top ` +
+    `right, then Change password.\n` +
+    `Once you're in, you can see what's in stock right now, your accounts' open orders and ` +
+    `shipments (with tracking), order history, and what's moving in your territory. It's ` +
+    `still a work in progress, so we'd really value your feedback. If something's ` +
+    `confusing, missing, or not working right, let me know. Your input will help shape ` +
+    `where we take it next.\n\n` +
+    `If you're used to Tableau, this explains why a few numbers are counted ` +
+    `differently:\n${tableauArticleUrl(portalUrl)}\n\n` +
+    `If you have any trouble logging in, just reply to this email and I'll get you sorted out.\n\n` +
+    `Thanks,\n${firstName(senderFullName)}\n`
+  return `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+}
+
 /**
  * A mailto: reminder for one rep, in the voice of the new-user login email
  * (AdminUsersView: "Draft the email"): first names both ends, the portal
