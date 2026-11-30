@@ -30,7 +30,7 @@ import AsyncState from '@/components/ui/AsyncState.vue'
 import ExportMenu from '@/components/ui/ExportMenu.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import { count, dayMonth, daysAgo, shortDate } from '@/lib/format'
-import { pageLabel } from '@/lib/usage'
+import { pageLabel } from '@/lib/usageLabels'
 import type { ExportColumn } from '@/lib/xlsx'
 
 const WINDOWS = [7, 30, 90] as const

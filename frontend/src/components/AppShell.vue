@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { onClickOutside } from '@vueuse/core'
 import { format, isToday } from 'date-fns'
@@ -7,7 +7,7 @@ import { useSessionStore } from '@/stores/session'
 import { isMission, useNeedsAttention } from '@/composables/useRecommendations'
 import { useFeatureFlags, useMcpOrders } from '@/composables/useAppSettings'
 import { useMyDueTasks } from '@/composables/useTasks'
-import { useMyAnsweredCount, useOpenSupportCount } from '@/composables/useSupport'
+import { useOpenSupportCount } from '@/composables/useSupportCounts'
 import { useErpHeartbeat } from '@/composables/useDataFreshness'
 import { dismissUpdate, reloadToUpdate, updateReady } from '@/lib/pwa'
 import { warmForLink, warmLikelyPages } from '@/lib/warmPages'
@@ -102,12 +102,9 @@ const openSupport = useOpenSupportCount()
 const supportWaiting = computed(() => openSupport.data.value ?? 0)
 
 /* Answers waiting for this person's own questions — the number on the "?"
-   and beside Help & support in the account menu. */
-const myAnswered = useMyAnsweredCount()
-const answersWaiting = computed(() => myAnswered.data.value ?? 0)
-const answersLabel = computed(() =>
-  answersWaiting.value === 1 ? '1 answer waiting' : `${answersWaiting.value} answers waiting`,
-)
+   and beside Help & support in the account menu. Lazy: the shell paints
+   first, and the query stays off the entry chunk. */
+const AnswersWaitingBadge = defineAsyncComponent(() => import('@/components/AnswersWaitingBadge.vue'))
 
 const menuOpen = ref(false)
 const menuRef = ref<HTMLElement | null>(null)
@@ -294,16 +291,12 @@ async function signOut() {
             v-if="route.name !== 'help'"
             :to="{ name: 'help', query: { from: route.fullPath } }"
             class="tap-target relative grid min-w-11 place-items-center text-[#C9C5BB] hover:text-canvas"
-            :aria-label="answersWaiting ? `Help and support — ${answersLabel}` : 'Help and support'"
-            :title="answersWaiting ? `Help and support — ${answersLabel}` : 'Help and support'"
+            title="Help and support"
           >
-            <NavBadge
-              v-if="answersWaiting"
-              class="absolute top-1.5 right-0"
-              variant="header"
-              :count="answersWaiting"
-              :label="answersLabel"
-            />
+            <!-- Named from its content, so the badge's "1 answer waiting"
+                 joins "Help and support" for a screen reader. -->
+            <span class="sr-only">Help and support</span>
+            <AnswersWaitingBadge class="absolute top-1.5 right-0" variant="header" />
             <svg
               class="size-6"
               viewBox="0 0 24 24"
@@ -370,12 +363,7 @@ async function signOut() {
                 @click="menuOpen = false"
               >
                 Help &amp; support
-                <NavBadge
-                  v-if="answersWaiting"
-                  variant="bar"
-                  :count="answersWaiting"
-                  :label="answersLabel"
-                />
+                <AnswersWaitingBadge variant="bar" />
               </RouterLink>
               <RouterLink
                 :to="{ name: 'terms' }"

@@ -4,7 +4,8 @@
  *
  * Run with:  npm run test:unit -- usage
  */
-import { deviceFor, pageLabel, pageViewFor, trackUsage, viewKey } from '../../src/lib/usage'
+import { deviceFor, pageViewFor, trackUsage, viewKey } from '../../src/lib/usage'
+import { pageLabel } from '../../src/lib/usageLabels'
 import { drawItems, groupRows } from '../../src/lib/gridGroup'
 import {
   compareStockCategories,
