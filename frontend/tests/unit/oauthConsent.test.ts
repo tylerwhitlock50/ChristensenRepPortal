@@ -5,12 +5,14 @@
  * Run with:  npm run test:unit -- oauthConsent
  *
  * What matters: an app's name proves nothing, so the screen goes by where
- * the approval would be sent. Claude's callback and an app on the same
- * computer are offered; anything else is not, however it is dressed up, and
- * the page never navigates to an address other than the one it showed.
+ * the approval would be sent. Claude's callback, ChatGPT's connector callback
+ * and an app on the same computer are offered; anything else is not, however
+ * it is dressed up, and the page never navigates to an address other than the
+ * one it showed.
  */
 import {
   classifyRedirect,
+  clientLabel,
   describeScopes,
   isAuthorizationId,
   parseAllowedRedirects,
@@ -56,6 +58,46 @@ t('a custom scheme', trust('myapp://callback'), 'unknown')
 t('javascript:', trust('javascript:alert(1)'), 'unknown')
 t('empty', trust(''), 'unknown')
 
+/* ---- ChatGPT ------------------------------------------------------------- */
+t('ChatGPT’s stable callback', classifyRedirect('https://chatgpt.com/connector_platform_oauth_redirect'), {
+  trust: 'chatgpt',
+  host: 'chatgpt.com',
+})
+t('…its per-connector callback', classifyRedirect('https://chatgpt.com/connector/oauth/AbC123_x-9'), {
+  trust: 'chatgpt',
+  host: 'chatgpt.com',
+})
+t(
+  '…with the code, state and iss Auth appends',
+  trust('https://chatgpt.com/connector_platform_oauth_redirect?code=abc&state=xyz&iss=https%3A%2F%2Fx.supabase.co%2Fauth%2Fv1'),
+  'chatgpt',
+)
+t('…a trailing slash is the same address', trust('https://chatgpt.com/connector/oauth/AbC123/'), 'chatgpt')
+
+/* ---- ChatGPT look-alikes: only the two connector callbacks --------------- */
+t('the rest of chatgpt.com is not the callback', trust('https://chatgpt.com/'), 'unknown')
+t('a shared chat is a page, not a callback', trust('https://chatgpt.com/share/abc'), 'unknown')
+t('a custom GPT’s action callback belongs to its builder', trust('https://chatgpt.com/aip/g-abc123/oauth/callback'), 'unknown')
+t('the connector callback without an id', trust('https://chatgpt.com/connector/oauth'), 'unknown')
+t('…or with more path after the id', trust('https://chatgpt.com/connector/oauth/abc/extra'), 'unknown')
+t('…or climbing out of it', trust('https://chatgpt.com/connector/oauth/../../share/abc'), 'unknown')
+t('…or with an encoded slash in the id', trust('https://chatgpt.com/connector/oauth/abc%2Fextra'), 'unknown')
+t('a longer path that starts like the stable one', trust('https://chatgpt.com/connector_platform_oauth_redirect/extra'), 'unknown')
+t('ChatGPT over http', trust('http://chatgpt.com/connector_platform_oauth_redirect'), 'unknown')
+t('a subdomain of chatgpt.com', trust('https://evil.chatgpt.com/connector_platform_oauth_redirect'), 'unknown')
+t('a host that only starts with chatgpt.com', trust('https://chatgpt.com.evil.example/connector_platform_oauth_redirect'), 'unknown')
+t('a host that only ends with it', trust('https://notchatgpt.com/connector_platform_oauth_redirect'), 'unknown')
+t('chatgpt.com as the user name of another host', trust('https://chatgpt.com@evil.example/connector_platform_oauth_redirect'), 'unknown')
+t('ChatGPT on a different port', trust('https://chatgpt.com:8443/connector_platform_oauth_redirect'), 'unknown')
+t('OpenAI’s older domain is not listed', trust('https://chat.openai.com/connector_platform_oauth_redirect'), 'unknown')
+
+/* ---- What the page calls the app ------------------------------------------ */
+t('ChatGPT’s callback is called ChatGPT', clientLabel('chatgpt'), 'ChatGPT')
+t('Claude’s is called Claude', clientLabel('claude'), 'Claude')
+t('an app on this computer: Claude (Claude Code)', clientLabel('this_device'), 'Claude')
+t('an unknown address is never called ChatGPT', clientLabel('unknown'), 'Claude')
+t('nothing read yet', clientLabel(undefined), 'Claude')
+
 /* ---- An app on this computer -------------------------------------------- */
 t('Claude Code: localhost on its own port', classifyRedirect('http://localhost:3118/callback'), {
   trust: 'this_device',
@@ -80,6 +122,7 @@ t('…exactly that callback, not its neighbours', trust('https://tools.example.c
 t('a listed origin allows any path on it', trust('https://inspector.example.org/a/b', listed), 'listed')
 t('…but not over http', trust('http://inspector.example.org/a/b', listed), 'unknown')
 t('the list never outranks Claude', trust('https://claude.ai/api/mcp/auth_callback', listed), 'claude')
+t('…or ChatGPT', trust('https://chatgpt.com/connector/oauth/AbC123', listed), 'chatgpt')
 t('nothing is listed by default', trust('https://tools.example.com/oauth/callback'), 'unknown')
 
 /* ---- Only go where the person was shown ---------------------------------- */
@@ -92,6 +135,16 @@ t(
   'a denial goes to the same place',
   sameRedirectTarget('http://localhost:3118/callback?error=access_denied', 'http://localhost:3118/callback'),
   true,
+)
+t(
+  'ChatGPT: the reply goes to the connector it named',
+  sameRedirectTarget('https://chatgpt.com/connector/oauth/AbC123?code=1&state=2', 'https://chatgpt.com/connector/oauth/AbC123'),
+  true,
+)
+t(
+  '…not to another connector',
+  sameRedirectTarget('https://chatgpt.com/connector/oauth/Other?code=1&state=2', 'https://chatgpt.com/connector/oauth/AbC123'),
+  false,
 )
 t(
   'a different host is not the shown address',

@@ -116,6 +116,14 @@ claude mcp add --transport http rep-portal https://<project-ref>.supabase.co/fun
 
 then `/mcp` inside Claude Code, pick `rep-portal`, sign in.
 
+**ChatGPT.** Add the same address as a custom MCP connector with OAuth.
+ChatGPT registers itself as a client, so dynamic client registration (step 3
+below) should be on. The consent screen then reads "Access goes to ChatGPT ·
+chatgpt.com". Which of its two callbacks ChatGPT uses is its own choice (the
+stable one only when the authorization server sends `iss` in its replies,
+RFC 9207); the consent screen accepts both and no other path on chatgpt.com.
+What ChatGPT reads goes to OpenAI under that person's own ChatGPT account.
+
 Connected apps are listed on **account menu → Connect Claude** (`/connect`),
 with when each was last used and a **Disconnect** button. Disconnecting is
 immediate (see "Revoking" below).
@@ -147,7 +155,9 @@ Claude                       mcp function                Supabase Auth          
   It decides by the redirect URI, not the app's name: with dynamic
   registration anyone can register an app called "Claude", but Auth only
   ever sends an approval to the exact redirect URI the app registered.
-  Claude's callback (`https://claude.ai/api/mcp/auth_callback`) and loopback
+  Claude's callback (`https://claude.ai/api/mcp/auth_callback`), ChatGPT's
+  two connector callbacks (`https://chatgpt.com/connector_platform_oauth_redirect`
+  and `https://chatgpt.com/connector/oauth/<callback id>`) and loopback
   addresses (Claude Code, the MCP Inspector) can be approved; anything else
   is refused unless listed in the portal's `VITE_MCP_OAUTH_REDIRECTS`.
 - **This function is the resource server.** It publishes where to sign in

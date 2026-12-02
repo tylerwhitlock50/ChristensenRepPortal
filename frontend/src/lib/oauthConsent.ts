@@ -10,6 +10,9 @@
  * therefore worth nothing. What cannot be faked is where the approval gets
  * sent: the redirect URI, which Auth matches exactly against the app's
  * registration. So that is what this page reads, and what it shows.
+ *
+ * Two assistants are built in, Claude and ChatGPT, each by its vendor's own
+ * callback address. Anything else needs VITE_MCP_OAUTH_REDIRECTS.
  */
 
 /**
@@ -17,13 +20,14 @@
  *
  *   claude       Claude's own callback (claude.ai, the desktop and mobile
  *                apps, Cowork: they all come back through it).
+ *   chatgpt      ChatGPT's connector callback (web, desktop and mobile).
  *   this_device  A loopback address: an app running on the same computer as
  *                this browser. Claude Code and the MCP Inspector.
  *   listed       Named in VITE_MCP_OAUTH_REDIRECTS by whoever deploys the
  *                portal.
  *   unknown      Anything else. Not offered for approval.
  */
-export type RedirectTrust = 'claude' | 'this_device' | 'listed' | 'unknown'
+export type RedirectTrust = 'claude' | 'chatgpt' | 'this_device' | 'listed' | 'unknown'
 
 export interface RedirectTarget {
   trust: RedirectTrust
@@ -40,6 +44,29 @@ const CLAUDE_CALLBACKS = [
   'https://claude.ai/api/mcp/auth_callback',
   'https://claude.com/api/mcp/auth_callback',
 ]
+
+/**
+ * OpenAI's two callbacks for a ChatGPT connector to an MCP server
+ * (developers.openai.com, "Authentication", section "Redirect URL"):
+ *
+ *   /connector_platform_oauth_redirect   the stable one, used when the
+ *                                        authorization server identifies
+ *                                        itself in its replies (RFC 9207)
+ *   /connector/oauth/<callback id>       one per connector, used otherwise
+ *
+ * Only these two shapes. The rest of chatgpt.com is not a place to send an
+ * approval: a custom GPT's action callback (/aip/…) belongs to whoever built
+ * that GPT, and any other path is just a page.
+ */
+const CHATGPT_ORIGIN = 'https://chatgpt.com'
+const CHATGPT_STABLE_CALLBACK = '/connector_platform_oauth_redirect'
+const CHATGPT_CONNECTOR_CALLBACK = /^\/connector\/oauth\/[A-Za-z0-9._~-]{1,200}$/
+
+function isChatGptCallback(url: URL): boolean {
+  if (url.origin !== CHATGPT_ORIGIN) return false
+  const path = url.pathname.replace(/\/+$/, '')
+  return path === CHATGPT_STABLE_CALLBACK || CHATGPT_CONNECTOR_CALLBACK.test(path)
+}
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
@@ -87,11 +114,21 @@ export function classifyRedirect(redirectUri: string, allowed: string[] = []): R
   if (url.protocol === 'https:' && CLAUDE_CALLBACKS.includes(where)) {
     return { trust: 'claude', host: url.host }
   }
+  if (isChatGptCallback(url)) return { trust: 'chatgpt', host: url.host }
   if (LOOPBACK_HOSTS.has(url.hostname)) return { trust: 'this_device', host: url.host }
   if (url.protocol === 'https:' && (allowed.includes(where) || allowed.includes(url.origin))) {
     return { trust: 'listed', host: url.host }
   }
   return { trust: 'unknown', host: url.host }
+}
+
+/**
+ * What to call the app in the page's own sentences ("Go back to … and try
+ * again"). Decided by where the approval goes, never by the name the app
+ * gave itself. Claude is the default: it is what the Connect page sets up.
+ */
+export function clientLabel(trust: RedirectTrust | undefined): 'Claude' | 'ChatGPT' {
+  return trust === 'chatgpt' ? 'ChatGPT' : 'Claude'
 }
 
 /**
