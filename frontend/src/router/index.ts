@@ -266,15 +266,16 @@ const router = createRouter({
       meta: { title: 'Connect Claude' },
     },
     {
-      // Where Supabase Auth sends someone who is connecting Claude with OAuth
-      // (Dashboard → Authentication → OAuth Server → authorization path; the
-      // two must match). Signed-in only: the guard below takes a signed-out
-      // visitor through /login and back here with the query intact, which is
-      // the whole "preserve authorization_id" step of the flow.
+      // Where Supabase Auth sends someone who is connecting Claude or ChatGPT
+      // with OAuth (Dashboard → Authentication → OAuth Server → authorization
+      // path; the two must match). Signed-in only: the guard below takes a
+      // signed-out visitor through /login and back here with the query
+      // intact, which is the whole "preserve authorization_id" step of the
+      // flow.
       path: '/oauth/consent',
       name: 'oauth-consent',
       component: () => import('@/pages/OAuthConsentView.vue'),
-      meta: { title: 'Connect Claude', bare: true },
+      meta: { title: 'Connect an app', bare: true },
     },
     {
       // Also from the account menu. The signed-out half of this (the link in

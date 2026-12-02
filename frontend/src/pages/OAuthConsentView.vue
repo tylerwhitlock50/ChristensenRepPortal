@@ -8,6 +8,7 @@ import { useSessionStore } from '@/stores/session'
 import { useMcpOrders } from '@/composables/useAppSettings'
 import {
   classifyRedirect,
+  clientLabel,
   describeScopes,
   isAuthorizationId,
   parseAllowedRedirects,
@@ -16,10 +17,12 @@ import {
 
 /**
  * "Connect Claude to the Rep Portal?" — the consent screen of the OAuth flow
- * (migration 20261116120000, supabase/functions/mcp/README.md).
+ * (migration 20261116120000, supabase/functions/mcp/README.md). The same
+ * screen answers for ChatGPT.
  *
  * Nobody navigates here. Supabase Auth sends the browser to
- * /oauth/consent?authorization_id=… when an app (Claude) starts connecting,
+ * /oauth/consent?authorization_id=… when an app (Claude, ChatGPT) starts
+ * connecting,
  * and waits for this page to say yes or no on the signed-in person's behalf.
  * The router's ordinary guard has already sent a signed-out visitor through
  * /login and back, with the query intact.
@@ -65,6 +68,11 @@ const redirect = computed(() =>
   classifyRedirect(details.value?.redirect_uri ?? '', allowedRedirects),
 )
 const appName = computed(() => details.value?.client.name?.trim() || 'An app')
+/** The app to send the person back to, in this page's own sentences. Until
+ *  the request has been read there is no telling which of the two it is. */
+const backTo = computed(() =>
+  details.value ? clientLabel(redirect.value.trust) : 'Claude or ChatGPT',
+)
 const scopeLines = computed(() => describeScopes(details.value?.scope))
 
 /** Approving here would connect the admin's own account while the page
@@ -81,12 +89,12 @@ function leave(url: string) {
 function explain(message: string | undefined): string {
   const text = message ?? ''
   if (/not found|cannot be processed|expired/i.test(text)) {
-    return 'This connection request has expired or was already answered. Go back to Claude and connect again.'
+    return `This connection request has expired or was already answered. Go back to ${backTo.value} and connect again.`
   }
   if (/oauth.*(disabled|not enabled)|not enabled/i.test(text)) {
-    return 'Signing in from Claude is not switched on for this portal yet. Ask your admin.'
+    return `Signing in from ${backTo.value} is not switched on for this portal yet. Ask your admin.`
   }
-  return text || 'The connection request could not be loaded. Go back to Claude and try again.'
+  return text || `The connection request could not be loaded. Go back to ${backTo.value} and try again.`
 }
 
 onMounted(async () => {
@@ -142,8 +150,7 @@ async function decide(action: 'approve' | 'deny') {
     }
     // Go only where the person was told they would go.
     if (!sameRedirectTarget(data.redirect_url, shown.redirect_uri)) {
-      problem.value =
-        'The reply would have gone somewhere other than the address shown above, so it was not sent. Go back to Claude and try again.'
+      problem.value = `The reply would have gone somewhere other than the address shown above, so it was not sent. Go back to ${backTo.value} and try again.`
       return
     }
     leave(data.redirect_url)
@@ -179,8 +186,8 @@ async function decide(action: 'approve' | 'deny') {
       <div v-else-if="phase === 'missing'" class="mt-6">
         <h1 class="u-display text-3xl leading-tight">Nothing to approve</h1>
         <p class="text-ink-2 mt-3 text-[15px] leading-relaxed">
-          This page opens by itself when you connect Claude to the portal. To
-          start, add the portal as a connector in Claude.
+          This page opens by itself when you connect Claude or ChatGPT to the
+          portal. To start, add the portal as a connector there.
         </p>
         <RouterLink :to="{ name: 'connect' }" class="mt-6 inline-block">
           <AppButton variant="secondary">How to connect Claude</AppButton>
@@ -210,8 +217,9 @@ async function decide(action: 'approve' | 'deny') {
           <template v-if="blockedHost">
             (<strong class="text-ink font-mono text-sm">{{ blockedHost }}</strong>)
           </template>
-          is not Claude’s. Nothing was sent to it. If you do not recognise it,
-          disconnect it under Connect Claude and tell your admin.
+          is not where Claude or ChatGPT receive access. Nothing was sent to
+          it. If you do not recognise it, disconnect it under Connect Claude
+          and tell your admin.
         </p>
         <RouterLink :to="{ name: 'connect' }" class="mt-6 inline-block">
           <AppButton variant="secondary">Review connected apps</AppButton>
@@ -235,6 +243,10 @@ async function decide(action: 'approve' | 'deny') {
             <dd class="mt-1">
               <template v-if="redirect.trust === 'claude'">
                 <span class="text-ink font-semibold">Claude</span>
+                <span class="text-muted font-mono text-xs"> · {{ redirect.host }}</span>
+              </template>
+              <template v-else-if="redirect.trust === 'chatgpt'">
+                <span class="text-ink font-semibold">ChatGPT</span>
                 <span class="text-muted font-mono text-xs"> · {{ redirect.host }}</span>
               </template>
               <template v-else-if="redirect.trust === 'this_device'">
@@ -265,9 +277,9 @@ async function decide(action: 'approve' | 'deny') {
           >
             <strong class="text-ink">This request can’t be approved.</strong>
             It calls itself “{{ appName }}”, but its reply would go to the
-            address above, which is not Claude’s and not one this portal sends
-            access to. If someone sent you a link that brought you here, do not
-            use it again, and tell your admin.
+            address above, which is not where Claude or ChatGPT receive access
+            and not one this portal sends access to. If someone sent you a link
+            that brought you here, do not use it again, and tell your admin.
           </p>
         </template>
 
@@ -299,7 +311,7 @@ async function decide(action: 'approve' | 'deny') {
           approving here would connect your own account, not theirs.
         </p>
         <p v-else-if="session.isOffline" role="alert" class="text-danger mt-5 text-sm">
-          You are offline. Reconnect, then go back to Claude and try again.
+          You are offline. Reconnect, then go back to {{ backTo }} and try again.
         </p>
         <p v-if="problem" role="alert" class="text-danger mt-5 text-sm">{{ problem }}</p>
 
@@ -329,7 +341,7 @@ async function decide(action: 'approve' | 'deny') {
         <p v-if="redirect.trust !== 'unknown'" class="text-muted mt-5 text-xs leading-relaxed">
           You can disconnect it at any time under your account menu → Connect
           Claude. Not {{ session.displayName }}? Deny, sign out of the portal,
-          and connect again from Claude.
+          and connect again from {{ backTo }}.
         </p>
       </div>
 
